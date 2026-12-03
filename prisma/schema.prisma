@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PaymentGateway {
+  STRIPE
+  FLUTTERWAVE
+  MANUAL
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum FulfillmentStatus {
+  UNFULFILLED
+  PROCESSING
+  FULFILLED
+  CANCELLED
+}
+
+enum ReturnResolutionType {
+  EXCHANGE
+  STORE_CREDIT
+  REFUND
+}
+
+enum ReturnRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String   @db.Text
+  clerkUserId  String?  @unique
+  createdAt    DateTime @default(now())
+  stores       Store[]
+}
+
+model Store {
+  id                   String          @id @default(cuid())
+  ownerId              String
+  name                 String
+  subdomain            String          @unique
+  customDomain         String?         @unique
+  tagline              String?
+  currency             String          @default("USD")
+  primaryColor         String          @default("#047857")
+  flutterwavePublicKey String?
+  stripeAccountId      String?
+  stickyCartEnabled    Boolean         @default(false)
+  createdAt            DateTime        @default(now())
+  owner                User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  products             Product[]
+  orders               Order[]
+  returnRequests       ReturnRequest[]
+
+  @@index([ownerId])
+}
+
+model Product {
+  id             String       @id @default(cuid())
+  storeId        String
+  title          String
+  slug           String
+  description    String       @default("") @db.Text
+  seoTitle       String?
+  seoDescription String?      @db.Text
+  price          Decimal      @db.Decimal(12, 2)
+  compareAtPrice Decimal?     @db.Decimal(12, 2)
+  stock          Int          @default(0)
+  imagesJson     Json         @default("[]")
+  isBundle       Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  store          Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  bundleItems    BundleItem[] @relation("BundleParent")
+  includedIn     BundleItem[] @relation("BundleComponent")
+
+  @@unique([storeId, slug])
+  @@index([storeId, createdAt])
+}
+
+model BundleItem {
+  id                 String  @id @default(cuid())
+  bundleProductId    String
+  componentProductId String
+  quantityRequired   Int     @default(1)
+  bundleProduct      Product @relation("BundleParent", fields: [bundleProductId], references: [id], onDelete: Cascade)
+  componentProduct   Product @relation("BundleComponent", fields: [componentProductId], references: [id], onDelete: Cascade)
+
+  @@unique([bundleProductId, componentProductId])
+  @@index([componentProductId])
+}
+
+model Order {
+  id                String            @id @default(cuid())
+  storeId           String
+  orderNumber       String
+  customerName      String
+  customerEmail     String
+  customerAddress   Json
+  totalAmount       Decimal           @db.Decimal(12, 2)
+  paymentGateway    PaymentGateway
+  paymentStatus     PaymentStatus     @default(PENDING)
+  fulfillmentStatus FulfillmentStatus @default(UNFULFILLED)
+  itemsJson         Json
+  inventorySyncedAt DateTime?
+  createdAt         DateTime          @default(now())
+  store             Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  returnRequests    ReturnRequest[]
+
+  @@unique([storeId, orderNumber])
+  @@index([storeId, createdAt])
+  @@index([storeId, customerEmail])
+}
+
+model ReturnRequest {
+  id             String               @id @default(cuid())
+  storeId        String
+  orderId        String
+  customerEmail  String
+  reason         String               @db.Text
+  resolutionType ReturnResolutionType
+  status         ReturnRequestStatus  @default(PENDING)
+  createdAt      DateTime             @default(now())
+  store          Store                @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  order          Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, status, createdAt])
+  @@index([orderId])
+}
