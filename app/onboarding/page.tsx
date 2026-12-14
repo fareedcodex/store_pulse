@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Check, LoaderCircle, ShoppingBag, Sparkles } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { slugify } from "@/lib/store-validation";
+import { isValidSubdomain, slugify } from "@/lib/store-validation";
 
 type Availability =
   | "idle"
@@ -20,6 +20,8 @@ export default function OnboardingPage() {
   const [currency, setCurrency] = useState<"NGN" | "USD">("NGN");
   const [businessPrompt, setBusinessPrompt] = useState("");
   const [availability, setAvailability] = useState<Availability>("idle");
+  const [availabilityError, setAvailabilityError] = useState("");
+  const [availabilityRetry, setAvailabilityRetry] = useState(0);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
@@ -56,26 +58,70 @@ export default function OnboardingPage() {
   useEffect(() => {
     if (!subdomain) {
       setAvailability("idle");
+      setAvailabilityError("");
       return;
     }
+    if (!isValidSubdomain(subdomain)) {
+      setAvailability("invalid");
+      setAvailabilityError("");
+      return;
+    }
+
     let active = true;
+    const controller = new AbortController();
+    let requestTimeout: number | undefined;
     setAvailability("checking");
     const timer = window.setTimeout(() => {
-      void fetch(`/api/stores/availability?subdomain=${encodeURIComponent(subdomain)}`)
-        .then(async (response) => {
-          const result = await response.json();
-          if (!response.ok) throw new Error(result.error ?? "Availability check failed.");
-          if (active) setAvailability(result.available ? "available" : "taken");
-        })
-        .catch(() => {
-          if (active) setAvailability("unavailable");
-        });
+      requestTimeout = window.setTimeout(() => controller.abort(), 30_000);
+      void (async () => {
+        try {
+          const response = await fetch(
+            `/api/stores/availability?subdomain=${encodeURIComponent(subdomain)}`,
+            { signal: controller.signal },
+          );
+          const result: unknown = await response.json();
+          const resultError =
+            typeof result === "object" &&
+            result !== null &&
+            "error" in result &&
+            typeof result.error === "string"
+              ? result.error
+              : "Availability check failed. Please try again.";
+          if (!response.ok) throw new Error(resultError);
+          if (
+            typeof result !== "object" ||
+            result === null ||
+            !("available" in result) ||
+            typeof result.available !== "boolean"
+          ) {
+            throw new Error("The availability service returned an invalid response.");
+          }
+          if (active) {
+            setAvailability(result.available ? "available" : "taken");
+            setAvailabilityError("");
+          }
+        } catch (checkError) {
+          if (!active) return;
+          setAvailability("unavailable");
+          setAvailabilityError(
+            controller.signal.aborted
+              ? "The check timed out. Check your connection and try again."
+              : checkError instanceof Error
+                ? checkError.message
+                : "We couldn’t check this address. Please try again.",
+          );
+        } finally {
+          if (requestTimeout !== undefined) window.clearTimeout(requestTimeout);
+        }
+      })();
     }, 350);
     return () => {
       active = false;
       window.clearTimeout(timer);
+      if (requestTimeout !== undefined) window.clearTimeout(requestTimeout);
+      controller.abort();
     };
-  }, [subdomain]);
+  }, [subdomain, availabilityRetry]);
 
   const storeUrl = useMemo(
     () => (subdomain ? `${subdomain}.localhost:3000` : "your-store.localhost:3000"),
@@ -97,9 +143,25 @@ export default function OnboardingPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ businessPrompt, storeName, subdomain, currency }),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Unable to generate your store.");
-      window.location.assign(result.redirectTo ?? "/dashboard");
+      const result: unknown = await response.json().catch(() => null);
+      const resultError =
+        typeof result === "object" &&
+        result !== null &&
+        "error" in result &&
+        typeof result.error === "string"
+          ? result.error
+          : null;
+      if (!response.ok) {
+        throw new Error(resultError ?? `Unable to generate your store (HTTP ${response.status}).`);
+      }
+      const redirectTo =
+        typeof result === "object" &&
+        result !== null &&
+        "redirectTo" in result &&
+        typeof result.redirectTo === "string"
+          ? result.redirectTo
+          : "/dashboard";
+      window.location.assign(redirectTo);
     } catch (submitError) {
       setError(
         submitError instanceof Error
@@ -173,14 +235,28 @@ export default function OnboardingPage() {
                 .localhost:3000
               </span>
             </div>
-            <span id="store-address-status" className="mt-1 flex min-h-5 items-center gap-1.5 text-xs font-medium">
+            <span
+              id="store-address-status"
+              aria-live="polite"
+              className="mt-1 flex min-h-5 items-center gap-1.5 text-xs font-medium"
+            >
               {availability === "checking" && <><LoaderCircle size={13} className="animate-spin text-slate-400" /> Checking address…</>}
               {availability === "available" && <><Check size={13} className="text-emerald-700" /> {storeUrl} is available</>}
               {availability === "taken" && <span className="text-rose-700">That address is already taken.</span>}
-              {availability === "invalid" && <span className="text-rose-700">Use 3–40 letters, numbers, or hyphens.</span>}
+              {availability === "invalid" && <span className="text-rose-700">Use 3–40 letters, numbers, or hyphens, and don’t use a reserved address.</span>}
               {availability === "unavailable" && (
-                <span className="text-rose-700">
-                  We couldn&apos;t check the address. Make sure the database is configured, then refresh.
+                <span className="flex flex-wrap items-center gap-2 text-rose-700">
+                  {availabilityError || "We couldn’t check this address."}
+                  <button
+                    type="button"
+                    className="font-semibold underline underline-offset-2"
+                    onClick={() => setAvailabilityRetry((attempt) => attempt + 1)}
+                  >
+                    Retry
+                  </button>
+                  <span className="text-slate-500">
+                    You can continue; the server checks the address again before saving.
+                  </span>
                 </span>
               )}
               {availability === "idle" && <span className="text-slate-500">Your store will be available at {storeUrl}</span>}
@@ -229,7 +305,9 @@ export default function OnboardingPage() {
               disabled={
                 authLoading ||
                 loading ||
-                availability !== "available" ||
+                availability === "checking" ||
+                availability === "taken" ||
+                availability === "invalid" ||
                 businessPrompt.trim().length < 20
               }
             >

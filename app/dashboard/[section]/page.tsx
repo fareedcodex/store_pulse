@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Settings2, Sparkles, Undo2 } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
-import { getServerUser } from "@/lib/auth-session";
-import { prisma } from "@/lib/prisma";
+import { getServerStore, getServerUser } from "@/lib/auth-session";
 
 const SECTIONS = {
   "ai-seo": {
@@ -41,10 +40,7 @@ export default async function DashboardSectionPage({
 
   const user = await getServerUser();
   if (!user) redirect("/sign-in");
-  const store = await prisma.store.findFirst({
-    where: { ownerId: user.id },
-    orderBy: { createdAt: "desc" },
-  });
+  const store = await getServerStore(user.id);
   if (!store) redirect("/onboarding");
 
   const page = SECTIONS[section as keyof typeof SECTIONS];

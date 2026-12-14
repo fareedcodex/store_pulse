@@ -205,7 +205,7 @@ export default function ProductsPage() {
           </p>
         </div>
         <button type="button" className="button-primary w-fit" onClick={openCreate}>
-          <Plus size={17} /> Add product
+          <Plus size={16} /> Add product
         </button>
       </div>
 

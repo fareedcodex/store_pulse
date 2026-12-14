@@ -50,7 +50,7 @@ export default async function ProductPage({
   const inStock = product.stock > 0;
 
   return (
-    <main className="mx-auto max-w-7xl px-5 py-7 pb-28 sm:px-8 sm:py-12 sm:pb-16">
+    <main data-booster-store-id={store.id} className="mx-auto max-w-7xl px-5 py-7 pb-28 sm:px-8 sm:py-12 sm:pb-16">
       <Link
         href={`${routeBase || "/"}#products`}
         className="mb-6 inline-flex items-center gap-2 text-xs font-medium text-slate-500 hover:text-slate-900"

@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import DashboardSidebar from "@/app/dashboard/sidebar";
-import { getServerUser } from "@/lib/auth-session";
-import { prisma } from "@/lib/prisma";
+import { getServerStore, getServerUser } from "@/lib/auth-session";
 
 export default async function DashboardLayout({
   children,
@@ -9,15 +8,11 @@ export default async function DashboardLayout({
   const user = await getServerUser();
   if (!user) redirect("/sign-in");
 
-  const store = await prisma.store.findFirst({
-    where: { ownerId: user.id },
-    orderBy: { createdAt: "desc" },
-    select: { name: true, subdomain: true, currency: true },
-  });
+  const store = await getServerStore(user.id);
   if (!store) redirect("/onboarding");
 
   return (
-    <DashboardSidebar store={store} userName={user.name}>
+    <DashboardSidebar store={store} storeId={store.id} userName={user.name}>
       {children}
     </DashboardSidebar>
   );

@@ -10,19 +10,40 @@ import {
 import { formatStorePrice } from "@/lib/storefront-format";
 import { AddToCartButton } from "./storefront-client";
 
+const PRODUCTS_PER_PAGE = 24;
+
 export default async function StorefrontPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ subdomain: string }>;
+  searchParams: Promise<{ after?: string }>;
 }) {
-  const { subdomain } = await params;
+  const [{ subdomain }, query] = await Promise.all([params, searchParams]);
   const store = await getStorefrontStore(subdomain);
   if (!store) notFound();
   const routeBase = await getStorefrontRouteBase(store.subdomain);
 
-  const products = await prisma.product.findMany({
+  const cursorId = query.after;
+  if (
+    cursorId !== undefined &&
+    (cursorId.length > 64 || !/^[a-zA-Z0-9_-]+$/.test(cursorId))
+  ) {
+    notFound();
+  }
+  if (cursorId) {
+    const cursorProduct = await prisma.product.findFirst({
+      where: { id: cursorId, storeId: store.id },
+      select: { id: true },
+    });
+    if (!cursorProduct) notFound();
+  }
+
+  const pageProducts = await prisma.product.findMany({
     where: { storeId: store.id },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: PRODUCTS_PER_PAGE + 1,
+    ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
     select: {
       id: true,
       title: true,
@@ -35,9 +56,12 @@ export default async function StorefrontPage({
       isBundle: true,
     },
   });
+  const hasMoreProducts = pageProducts.length > PRODUCTS_PER_PAGE;
+  const products = pageProducts.slice(0, PRODUCTS_PER_PAGE);
+  const nextCursor = products.at(-1)?.id;
 
   return (
-    <main>
+    <main data-booster-store-id={store.id}>
       <section className="relative isolate overflow-hidden bg-slate-950">
         <div
           aria-hidden="true"
@@ -89,9 +113,7 @@ export default async function StorefrontPage({
               Made for your everyday
             </h2>
           </div>
-          <p className="text-sm text-slate-500">
-            {products.length} {products.length === 1 ? "product" : "products"}
-          </p>
+          <p className="text-sm text-slate-500">A considered collection, selected with care.</p>
         </div>
 
         {products.length ? (
@@ -110,7 +132,11 @@ export default async function StorefrontPage({
                       <img
                         src={image}
                         alt={product.title}
-                        loading="lazy"
+                        width={900}
+                        height={1125}
+                        loading={product === products[0] ? "eager" : "lazy"}
+                        fetchPriority={product === products[0] ? "high" : "auto"}
+                        decoding="async"
                         className="size-full object-cover transition duration-500 group-hover:scale-[1.03]"
                       />
                     ) : (
@@ -175,6 +201,16 @@ export default async function StorefrontPage({
             <p className="mt-2 text-sm text-slate-500">
               Check back soon to see what’s new.
             </p>
+          </div>
+        )}
+        {hasMoreProducts && nextCursor && (
+          <div className="mt-10 flex justify-center">
+            <Link
+              href={`${routeBase || ""}?after=${encodeURIComponent(nextCursor)}#products`}
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:border-emerald-300 hover:text-emerald-800"
+            >
+              Load more products
+            </Link>
           </div>
         )}
       </section>

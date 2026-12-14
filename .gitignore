@@ -8,3 +8,4 @@ coverage/
 !.dev.vars.example
 .open-next/
 .wrangler/
+.neon

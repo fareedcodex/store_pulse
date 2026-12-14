@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { randomBytes } from "node:crypto";
 import { hash } from "bcryptjs";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 
@@ -157,6 +158,22 @@ async function getOrCreateClerkUser(userId: string) {
       "code" in error &&
       error.code === "P2002"
     ) {
+      const createdByConcurrentRequest = await prisma.user.findUnique({
+        where: { clerkUserId: userId },
+        select: userSelect,
+      });
+      if (createdByConcurrentRequest) return createdByConcurrentRequest;
+
+      const conflictingUser = await prisma.user.findUnique({
+        where: { email },
+        select: { id: true, clerkUserId: true },
+      });
+      if (!conflictingUser || conflictingUser.clerkUserId) return null;
+
+      await prisma.user.updateMany({
+        where: { id: conflictingUser.id, clerkUserId: null },
+        data: { clerkUserId: userId },
+      });
       return prisma.user.findUnique({
         where: { clerkUserId: userId },
         select: userSelect,
@@ -166,11 +183,11 @@ async function getOrCreateClerkUser(userId: string) {
   }
 }
 
-async function getCurrentApplicationUser() {
+const getCurrentApplicationUser = cache(async () => {
   const { userId } = await auth();
   if (!userId) return null;
   return getOrCreateClerkUser(userId);
-}
+});
 
 export async function getAuthenticatedUser(request: Request) {
   const clerkUser = await getCurrentApplicationUser();
@@ -186,7 +203,7 @@ export async function getAuthenticatedUser(request: Request) {
   });
 }
 
-export async function getServerUser() {
+export const getServerUser = cache(async () => {
   const clerkUser = await getCurrentApplicationUser();
   if (clerkUser) return clerkUser;
 
@@ -199,7 +216,15 @@ export async function getServerUser() {
     where: { id: userId },
     select: userSelect,
   });
-}
+});
+
+export const getServerStore = cache(async (ownerId: string) =>
+  prisma.store.findFirst({
+    where: { ownerId },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, name: true, subdomain: true, currency: true },
+  }),
+);
 
 export const sessionCookieOptions = {
   httpOnly: true,

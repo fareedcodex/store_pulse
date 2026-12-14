@@ -7,6 +7,7 @@ import {
   Boxes,
   ChevronDown,
   CircleHelp,
+  Gauge,
   LayoutDashboard,
   Package,
   Settings2,
@@ -24,15 +25,18 @@ const navigation = [
   { label: "Orders", href: "/dashboard/orders", icon: Package },
   { label: "AI SEO Studio", href: "/dashboard/seo", icon: Sparkles },
   { label: "Returns Portal", href: "/dashboard/returns", icon: Undo2 },
+  { label: "Booster", href: "/dashboard/booster", icon: Gauge },
   { label: "Store Settings", href: "/dashboard/settings", icon: Settings2 },
 ];
 
 export default function DashboardSidebar({
   store,
+  storeId,
   userName,
   children,
 }: {
   store: { name: string; subdomain: string; currency: string };
+  storeId: string;
   userName: string;
   children: React.ReactNode;
 }) {
@@ -40,7 +44,7 @@ export default function DashboardSidebar({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[#f7f9f8]">
+    <div className="min-h-screen bg-[#f7f9f8]" data-booster-store-id={storeId}>
       <header className="fixed inset-x-0 top-0 z-30 flex h-[68px] items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6 lg:hidden">
         <Link href="/dashboard" className="flex items-center gap-2.5">
           <span className="grid size-9 place-items-center rounded-xl bg-emerald-700 text-white">

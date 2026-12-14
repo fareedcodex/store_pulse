@@ -15,7 +15,7 @@ export default async function StoreReturnsPage({
   const routeBase = await getStorefrontRouteBase(store.subdomain);
 
   return (
-    <main className="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-20">
+    <main data-booster-store-id={store.id} className="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-20">
       <Link
         href={routeBase || "/"}
         className="inline-flex items-center gap-2 text-xs font-medium text-slate-500 hover:text-slate-900"

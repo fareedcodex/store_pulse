@@ -21,6 +21,10 @@ export function ProductGallery({
           <img
             src={selected}
             alt={title}
+            width={900}
+            height={1125}
+            fetchPriority="high"
+            decoding="async"
             className="size-full object-cover"
           />
         ) : (
@@ -43,7 +47,15 @@ export function ProductGallery({
               }`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={image} alt="" className="size-full object-cover" />
+              <img
+                src={image}
+                alt=""
+                width={72}
+                height={72}
+                loading="lazy"
+                decoding="async"
+                className="size-full object-cover"
+              />
             </button>
           ))}
         </div>

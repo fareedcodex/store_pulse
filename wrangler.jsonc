@@ -18,6 +18,12 @@
   "images": {
     "binding": "IMAGES"
   },
+  "analytics_engine_datasets": [
+    {
+      "binding": "BOOSTER_ANALYTICS",
+      "dataset": "storepulse_performance"
+    }
+  ],
   "observability": {
     "enabled": true
   }

@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { redirect } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { getServerUser } from "@/lib/auth-session";
+import { getServerStore, getServerUser } from "@/lib/auth-session";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -17,10 +17,7 @@ export default async function DashboardPage() {
   const user = await getServerUser();
   if (!user) redirect("/sign-in");
 
-  const store = await prisma.store.findFirst({
-    where: { ownerId: user.id },
-    orderBy: { createdAt: "desc" },
-  });
+  const store = await getServerStore(user.id);
   if (!store) redirect("/onboarding");
 
   const [revenue, orderCount, activeProductCount, recentOrders] = await Promise.all([
