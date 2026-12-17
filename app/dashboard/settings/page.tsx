@@ -27,9 +27,12 @@ type SettingsData = {
 export default function StoreSettingsPage() {
   const [settings, setSettings] = useState<SettingsData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [selectedGateway, setSelectedGateway] = useState<PaymentGateway | null>(null);
+  const [selectedGateway, setSelectedGateway] = useState<PaymentGateway | null>(
+    null
+  );
   const [flutterwaveKey, setFlutterwaveKey] = useState("");
 
   async function loadSettings() {
@@ -38,7 +41,7 @@ export default function StoreSettingsPage() {
       if (!response.ok) throw new Error("Failed to load settings.");
       const data: SettingsData = await response.json();
       setSettings(data);
-      setSelectedGateway(data.defaultGateway ?? null);
+      setSelectedGateway((prev) => prev ?? data.defaultGateway ?? "STRIPE");
       setFlutterwaveKey(data.flutterwavePublicKey ?? "");
     } catch {
       setError("Unable to load store settings.");
@@ -70,8 +73,9 @@ export default function StoreSettingsPage() {
   }, []);
 
   async function updateFlutterwaveKey(value: string) {
-    if (!settings) return;
+    if (!settings || saving) return;
     setError("");
+    setSaving(true);
     try {
       const response = await fetch("/api/settings/flutterwave", {
         method: "PATCH",
@@ -83,17 +87,20 @@ export default function StoreSettingsPage() {
         throw new Error(result.error || "Failed to update Flutterwave key.");
       }
       setNotice("Flutterwave public key saved.");
-      loadSettings();
+      await loadSettings();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to update Flutterwave key."
       );
+    } finally {
+      setSaving(false);
     }
   }
 
   async function setDefaultGateway(gateway: PaymentGateway) {
-    if (!settings) return;
+    if (!settings || saving) return;
     setError("");
+    setSaving(true);
     try {
       const response = await fetch("/api/settings/gateway", {
         method: "PATCH",
@@ -105,11 +112,13 @@ export default function StoreSettingsPage() {
         throw new Error(result.error || "Failed to set default gateway.");
       }
       setNotice(`Default payment gateway set to ${gateway}.`);
-      loadSettings();
+      await loadSettings();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to set default gateway."
       );
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -196,12 +205,12 @@ export default function StoreSettingsPage() {
 
       {notice && (
         <div className="mt-6 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-          {notice}
+          <span>{notice}</span>
           <button
             type="button"
             aria-label="Dismiss notice"
             onClick={() => setNotice("")}
-            className="ml-3 inline text-emerald-700 hover:text-emerald-950"
+            className="ml-3 text-emerald-700 hover:text-emerald-950"
           >
             <X size={14} />
           </button>
@@ -244,6 +253,8 @@ export default function StoreSettingsPage() {
             {gatewayOptions.map((option) => {
               const Icon = option.icon;
               const isSelected = selectedGateway === option.value;
+              const isDefault = settings.defaultGateway === option.value;
+
               return (
                 <button
                   key={option.value}
@@ -266,23 +277,125 @@ export default function StoreSettingsPage() {
                       </p>
                     </div>
                   </div>
-                  {option.connected && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
-                      <Check size={12} /> Connected
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {isDefault && (
+                      <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-medium text-white">
+                        Default
+                      </span>
+                    )}
+                    {option.connected && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                        <Check size={12} /> Connected
+                      </span>
+                    )}
+                  </div>
                 </button>
               );
             })}
           </div>
 
           {activeGateway && (
-            <div className="mt-6 border-t border-slate-100 pt-6">
+            <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50/70 p-5">
               {activeGateway.value === "STRIPE" && (
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <p className="text-sm text-slate-600">
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                  <p className="text-sm text-slate-700">
                     {settings.stripeConnected
                       ? `Connected account: ${settings.stripeAccountId}`
                       : "Connect your Stripe account to accept card payments."}
                   </p>
                   {!settings.stripeConnected ? (
+                    <button
+                      type="button"
+                      onClick={handleStripeConnect}
+                      className="button-primary"
+                    >
+                      Connect Stripe
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={saving || settings.defaultGateway === "STRIPE"}
+                      onClick={() => setDefaultGateway("STRIPE")}
+                      className="button-primary disabled:opacity-50"
+                    >
+                      {settings.defaultGateway === "STRIPE"
+                        ? "Default Gateway"
+                        : "Set as Default"}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {activeGateway.value === "FLUTTERWAVE" && (
+                <div className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="flutterwave-key"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
+                      Flutterwave Public Key
+                    </label>
+                    <div className="mt-2 flex flex-col gap-3 sm:flex-row">
+                      <input
+                        id="flutterwave-key"
+                        type="text"
+                        value={flutterwaveKey}
+                        onChange={(e) => setFlutterwaveKey(e.target.value)}
+                        placeholder="FLWPUBK_TEST-..."
+                        className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={saving || !flutterwaveKey.trim()}
+                        onClick={() => updateFlutterwaveKey(flutterwaveKey)}
+                        className="button-primary disabled:opacity-50"
+                      >
+                        {saving ? "Saving..." : "Save Key"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {settings.flutterwavePublicKey && (
+                    <div className="flex justify-end border-t border-slate-200 pt-4">
+                      <button
+                        type="button"
+                        disabled={
+                          saving || settings.defaultGateway === "FLUTTERWAVE"
+                        }
+                        onClick={() => setDefaultGateway("FLUTTERWAVE")}
+                        className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        {settings.defaultGateway === "FLUTTERWAVE"
+                          ? "Default Gateway"
+                          : "Set as Default"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeGateway.value === "MANUAL" && (
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                  <p className="text-sm text-slate-700">
+                    Allow customers to place orders using bank transfer or cash
+                    on delivery.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={saving || settings.defaultGateway === "MANUAL"}
+                    onClick={() => setDefaultGateway("MANUAL")}
+                    className="button-primary disabled:opacity-50"
+                  >
+                    {settings.defaultGateway === "MANUAL"
+                      ? "Default Gateway"
+                      : "Set as Default"}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}

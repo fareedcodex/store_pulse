@@ -58,7 +58,7 @@ model Store {
   customDomain         String?         @unique
   tagline              String?
   currency             String          @default("USD")
-  primaryColor         String          @default("#047857")
+  primaryColor         String          @default("#c52051")
   flutterwavePublicKey String?
   stripeAccountId      String?
   stickyCartEnabled    Boolean         @default(false)

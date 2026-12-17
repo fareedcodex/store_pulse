@@ -89,9 +89,9 @@ export default function HomePage() {
 
   return (
     <main id="top" className="min-h-screen overflow-hidden bg-white text-slate-950">
-      <div className="bg-emerald-950 px-4 py-2.5 text-center text-xs font-medium tracking-wide text-emerald-50 sm:text-sm">
+      <div className="bg-red-950 px-4 py-2.5 text-center text-xs font-medium tracking-wide text-emerald-50 sm:text-sm">
         A better home for ambitious independent brands
-        <span className="mx-2 text-emerald-400">·</span>
+        <span className="mx-2 text-red-400">·</span>
         Built for what you sell next
       </div>
 
@@ -101,11 +101,11 @@ export default function HomePage() {
           className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8"
         >
           <Link href="/" className="flex items-center gap-2.5" aria-label="StorePulse home">
-            <span className="grid size-9 place-items-center rounded-xl bg-emerald-700 text-white shadow-sm shadow-emerald-900/15">
+            <span className="grid size-9 place-items-center rounded-xl bg-red-700 text-white shadow-sm shadow-red-900/15">
               <ShoppingBag size={19} strokeWidth={2.2} />
             </span>
             <span className="text-[19px] font-bold tracking-[-0.06em] text-slate-950">
-              store<span className="text-emerald-700">pulse</span>
+              store<span className="text-red-700">pulse</span>
             </span>
           </Link>
 
@@ -140,14 +140,14 @@ export default function HomePage() {
       <section className="hero-grid relative isolate px-5 pb-20 pt-16 sm:px-8 sm:pt-24 lg:pb-24 lg:pt-28">
         <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[680px] bg-[radial-gradient(ellipse_at_50%_0%,rgba(16,185,129,0.10),transparent_62%)]" />
         <div className="mx-auto max-w-5xl text-center">
-          <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 shadow-sm">
+          <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-red-800 shadow-sm">
             <Sparkles size={14} />
             Commerce, with a little more pulse
           </div>
 
           <h1 className="mx-auto max-w-4xl text-balance text-[clamp(2.75rem,7.2vw,5.75rem)] font-semibold leading-[0.99] tracking-[-0.075em] text-slate-950">
             Build &amp; Scale Your Online Store in{" "}
-            <span className="text-emerald-700">30 Seconds</span>
+            <span className="text-red-700">30 Seconds</span>
             <span className="block">— Zero App Bloat.</span>
           </h1>
           <p className="mx-auto mt-7 max-w-2xl text-pretty text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
@@ -161,7 +161,7 @@ export default function HomePage() {
               className="flex flex-col gap-2 rounded-[22px] border border-slate-200 bg-white p-2 shadow-[0_20px_70px_-35px_rgba(15,23,42,0.34)] sm:flex-row sm:items-center"
             >
               <div className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-red-700">
                   <Sparkles size={18} />
                 </span>
                 <label className="min-w-0 flex-1 text-left">
